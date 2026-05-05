@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>StudyPulse</title>
+
+<style>
+
+/* RESET */
+body{
+  margin:0;
+  font-family: Arial, sans-serif;
+  background: linear-gradient(135deg,#020617,#031a2f);
+  color:white;
+}
+
+/* SCREENS */
+.screen{
+  display:none;
+  padding:20px;
+}
+
+.screen.active{
+  display:block;
+}
+
+/* HOME */
+h1{
+  font-size:40px;
+  margin-top:100px;
+}
+
+button{
+  width:100%;
+  padding:15px;
+  margin-top:15px;
+  border:none;
+  border-radius:12px;
+  font-size:16px;
+  cursor:pointer;
+  transition:0.2s;
+}
+
+button:active{
+  transform:scale(0.95);
+}
+
+.primary{
+  background:#0ea5e9;
+  color:white;
+}
+
+.secondary{
+  background:#1e293b;
+  color:white;
+}
+
+/* CARD */
+.card{
+  background:#111827;
+  padding:15px;
+  border-radius:10px;
+  margin-top:10px;
+}
+
+/* OPTIONS */
+.option{
+  padding:12px;
+  border:1px solid #333;
+  margin:5px 0;
+  border-radius:6px;
+  cursor:pointer;
+}
+
+.option.selected{
+  background:#0ea5e9;
+  color:black;
+}
+
+/* GRID */
+.q-dot{
+  display:inline-block;
+  width:30px;
+  height:30px;
+  line-height:30px;
+  text-align:center;
+  border:1px solid #333;
+  margin:3px;
+  cursor:pointer;
+}
+
+.q-dot.answered{
+  background:#0ea5e9;
+  color:black;
+}
+
+</style>
+</head>
+
+<body>
+
+<!-- HOME -->
+<div id="home" class="screen active">
+  <h1>StudyPulse</h1>
+  <button class="secondary" onclick="showScreen('study')">Study</button>
+  <button class="primary" onclick="showScreen('exam-select')">Exam</button>
+</div>
+
+<!-- STUDY -->
+<div id="study" class="screen">
+  <button onclick="showScreen('home')">Back</button>
+  <h2>Study Section</h2>
+  <div class="card">Topics will appear here</div>
+</div>
+
+<!-- EXAM SELECT -->
+<div id="exam-select" class="screen">
+  <button onclick="showScreen('home')">Back</button>
+
+<select id="subject">
+  <option value="Mathematics">Mathematics</option>
+  <option value="English">English</option>
+  <option value="Physics">Physics</option>
+  <option value="Chemistry">Chemistry</option>
+  <option value="Biology">Biology</option>
+</select>
+
+  <select id="count">
+    <option>5</option>
+    <option>10</option>
+  </select>
+
+  <button class="primary" onclick="startExam()">Start Exam</button>
+</div>
+
+<!-- EXAM -->
+<div id="exam" class="screen">
+  <div id="timer"></div>
+  <h3 id="qtext"></h3>
+  <div id="opts"></div>
+
+  <button onclick="prev()">Prev</button>
+  <button onclick="next()">Next</button>
+
+  <div id="grid"></div>
+
+  <button class="primary" onclick="submit()">Submit</button>
+</div>
+
+<!-- RESULT -->
+<div id="result" class="screen">
+  <h2 id="score"></h2>
+  <button onclick="showScreen('home')">Home</button>
+</div>
+
+<script>
+
+/* SCREEN SWITCH */
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>{
+    s.classList.remove('active');
+  });
+
+  document.getElementById(id).classList.add('active');
+}
+
+/* QUESTIONS */
+const QUESTIONS = {
+
+Mathematics: [
+
+{q:"Simplify: 2 + 3 × 4", o:["20","14","24","10"], a:1},
+{q:"Solve: 2x = 10", o:["2","5","10","20"], a:1},
+{q:"√144 =", o:["10","11","12","13"], a:2},
+{q:"If x + 3 = 7, find x", o:["3","4","5","6"], a:1},
+{q:"Evaluate: 5²", o:["10","20","25","15"], a:2},
+
+{q:"Simplify: (x² × x³)", o:["x⁵","x⁶","x³","x²"], a:0},
+{q:"Solve: x² = 49", o:["7","-7","±7","14"], a:2},
+{q:"Factorize: x² - 9", o:["(x-3)(x+3)","(x-9)(x+1)","(x-3)²","(x+3)²"], a:0},
+{q:"If 3x - 6 = 0, x = ?", o:["1","2","3","6"], a:1},
+{q:"Simplify: 8/2(2+2)", o:["16","8","4","32"], a:0},
+
+{q:"Find the mean of 2,4,6,8", o:["4","5","6","8"], a:1},
+{q:"Mode of 2,2,3,4,5", o:["2","3","4","5"], a:0},
+{q:"Median of 1,3,5,7,9", o:["3","5","7","9"], a:1},
+{q:"Range of 2,10", o:["8","12","10","6"], a:0},
+{q:"Probability of head in a coin toss", o:["0","1","1/2","2"], a:2},
+
+{q:"sin 30° =", o:["1","0.5","0","√3"], a:1},
+{q:"cos 0° =", o:["0","1","-1","0.5"], a:1},
+{q:"tan 45° =", o:["0","1","-1","√3"], a:1},
+{q:"sin²θ + cos²θ =", o:["0","1","2","θ"], a:1},
+{q:"cos 60° =", o:["0.5","1","0","√3"], a:0},
+
+{q:"Area of rectangle (l=5,b=4)", o:["20","10","15","25"], a:0},
+{q:"Area of circle (r=7, π=22/7)", o:["154","49","22","44"], a:0},
+{q:"Perimeter of square (side=6)", o:["24","36","12","18"], a:0},
+{q:"Volume of cube (side=3)", o:["9","27","18","6"], a:1},
+{q:"Circumference of circle (r=7)", o:["44","22","14","49"], a:0},
+
+{q:"Derivative of x²", o:["x","2x","x²","1"], a:1},
+{q:"Integral of 2x dx", o:["x²","2x²","x","2x"], a:0},
+{q:"d/dx (5)", o:["0","5","1","x"], a:0},
+{q:"If dy/dx = 3x², y = ?", o:["x³","x³ + c","3x³","x²"], a:1},
+{q:"Limit of x→0, x²", o:["0","1","∞","-1"], a:0},
+
+{q:"Matrix order of 2×3 means?", o:["2 rows 3 columns","3 rows 2 columns","2 columns","3 rows"], a:0},
+{q:"Determinant of |1 0;0 1|", o:["0","1","2","-1"], a:1},
+{q:"Identity matrix has?", o:["1s diagonal","0s diagonal","random","none"], a:0},
+{q:"Transpose swaps?", o:["rows & columns","numbers","zeros","diagonal"], a:0},
+{q:"Addition of matrices requires?", o:["same size","same numbers","square","identity"], a:0},
+
+{q:"Sum of angles in triangle", o:["90°","180°","360°","270°"], a:1},
+{q:"Right angle triangle has?", o:["60°","90°","120°","45°"], a:1},
+{q:"Parallel lines never?", o:["meet","cross","touch","exist"], a:0},
+{q:"Quadrilateral has sides?", o:["3","4","5","6"], a:1},
+{q:"Circle has?", o:["edges","radius","faces","corners"], a:1}
+
+],
+
+English: [
+
+/* PARTS OF SPEECH & GRAMMAR */
+{q:"Choose the correct option: Neither the teacher nor the students ___ present.", o:["is","are","was","be"], a:1},
+{q:"Identify the adjective: The extremely tall building collapsed.", o:["extremely","tall","building","collapsed"], a:1},
+{q:"Choose correct tense: She ___ to school before it rained.", o:["goes","had gone","went","has gone"], a:1},
+{q:"Select the correct pronoun: Everyone must bring ___ own book.", o:["his","their","his or her","them"], a:2},
+{q:"Identify the adverb: He spoke very softly.", o:["spoke","very","softly","he"], a:2},
+
+/* CONCORD */
+{q:"The list of items ___ on the table.", o:["are","is","were","be"], a:1},
+{q:"Each of the players ___ a medal.", o:["have","has","had","having"], a:1},
+{q:"A number of students ___ absent.", o:["is","are","was","be"], a:1},
+{q:"The committee ___ divided in their opinions.", o:["is","are","was","be"], a:1},
+{q:"Bread and butter ___ my favorite breakfast.", o:["is","are","were","be"], a:0},
+
+/* LEXIS & STRUCTURE */
+{q:"Choose the correct word: He was ___ for stealing.", o:["persecuted","prosecuted","executed","permitted"], a:1},
+{q:"Fill in: She insisted ___ going home.", o:["in","on","at","for"], a:1},
+{q:"Choose best expression: He is good ___ mathematics.", o:["in","on","at","for"], a:2},
+{q:"Find the error: She did not knew the answer.", o:["did","not","knew","answer"], a:2},
+{q:"Choose correct structure: If I ___ you, I would go.", o:["am","was","were","be"], a:2},
+
+/* FIGURES OF SPEECH */
+{q:"'The wind whispered softly' is an example of?", o:["simile","metaphor","personification","hyperbole"], a:2},
+{q:"'As brave as a lion' is?", o:["metaphor","simile","irony","oxymoron"], a:1},
+{q:"'Time is money' is?", o:["simile","metaphor","personification","alliteration"], a:1},
+{q:"'Deafening silence' is?", o:["oxymoron","metaphor","simile","irony"], a:0},
+{q:"'He has a heart of stone' is?", o:["simile","metaphor","hyperbole","irony"], a:1},
+
+/* SYNONYMS */
+{q:"Synonym of 'abundant'", o:["scarce","plentiful","little","tiny"], a:1},
+{q:"Synonym of 'rapid'", o:["slow","fast","weak","low"], a:1},
+{q:"Synonym of 'ancient'", o:["modern","old","young","new"], a:1},
+{q:"Synonym of 'brilliant'", o:["dull","bright","weak","dark"], a:1},
+{q:"Synonym of 'hostile'", o:["friendly","angry","calm","happy"], a:1},
+
+/* ANTONYMS */
+{q:"Opposite of 'increase'", o:["rise","reduce","grow","expand"], a:1},
+{q:"Opposite of 'accept'", o:["receive","reject","take","agree"], a:1},
+{q:"Opposite of 'victory'", o:["win","success","defeat","gain"], a:2},
+{q:"Opposite of 'strong'", o:["powerful","weak","tough","solid"], a:1},
+{q:"Opposite of 'bright'", o:["shiny","dark","light","clear"], a:1},
+
+/* ORAL ENGLISH / DICTION */
+{q:"Choose correct pronunciation: 'ough' in 'though'", o:["off","ow","oh","uff"], a:2},
+{q:"Word with same vowel sound as 'seat'", o:["sit","set","beat","sat"], a:2},
+{q:"Correct stress: 'pho-TO-graphy'", o:["1st syllable","2nd syllable","3rd syllable","4th syllable"], a:2},
+{q:"Which word has silent 'k'?", o:["know","kite","king","keep"], a:0},
+{q:"Correct pronunciation of 'debt'", o:["debt","det","deb-t","debtə"], a:1},
+
+/* COLLOCATION */
+{q:"Make a ___ decision.", o:["do","make","take","create"], a:1},
+{q:"Pay ___ attention.", o:["big","strong","close","heavy"], a:2},
+{q:"Catch a ___.", o:["disease","cold","illness","sickness"], a:1},
+{q:"Break the ___.", o:["rule","law","ice","code"], a:2},
+{q:"Do ___ homework.", o:["a","an","the","your"], a:3}
+
+],
+
+Physics: [
+
+/* MOTION */
+{q:"A car travels 100m in 5s. Its speed is?", o:["10 m/s","20 m/s","25 m/s","5 m/s"], a:1},
+{q:"Velocity differs from speed because it has?", o:["magnitude","direction","time","distance"], a:1},
+{q:"Acceleration is change in?", o:["distance","velocity","speed","time"], a:1},
+{q:"An object moving with constant velocity has?", o:["acceleration","no acceleration","force","mass"], a:1},
+{q:"Equation: v = u + at is for?", o:["uniform motion","accelerated motion","circular motion","projectile"], a:1},
+
+/* PROJECTILE */
+{q:"Projectile motion occurs under?", o:["gravity only","air only","force","pressure"], a:0},
+{q:"At highest point, vertical velocity is?", o:["maximum","zero","minimum","constant"], a:1},
+{q:"Range depends on?", o:["mass","angle","color","volume"], a:1},
+{q:"Time of flight depends on?", o:["height","velocity","gravity","all"], a:3},
+{q:"Maximum range occurs at?", o:["30°","45°","60°","90°"], a:1},
+
+/* WAVES */
+{q:"Wave transfers?", o:["matter","energy","mass","particles"], a:1},
+{q:"Unit of frequency?", o:["Hz","m/s","N","J"], a:0},
+{q:"Speed of wave = ?", o:["fλ","f/λ","λ/f","f+λ"], a:0},
+{q:"Transverse wave example?", o:["sound","light","heat","gas"], a:1},
+{q:"Longitudinal wave example?", o:["light","water","sound","string"], a:2},
+
+/* HEAT & TEMPERATURE */
+{q:"SI unit of temperature?", o:["°C","K","°F","J"], a:1},
+{q:"Heat is form of?", o:["mass","energy","force","volume"], a:1},
+{q:"Convert 0°C to Kelvin", o:["273K","100K","0K","300K"], a:0},
+{q:"Heat transfer by contact?", o:["radiation","conduction","convection","diffusion"], a:1},
+{q:"Boiling point of water?", o:["0°C","50°C","100°C","273°C"], a:2},
+
+/* WORK, ENERGY, POWER */
+{q:"Work = ?", o:["force × distance","mass × velocity","force × time","energy/time"], a:0},
+{q:"Unit of work?", o:["N","J","W","Pa"], a:1},
+{q:"Power = ?", o:["work × time","work/time","force × distance","energy × time"], a:1},
+{q:"Kinetic energy = ?", o:["½mv²","mv","mgh","mv²"], a:0},
+{q:"Potential energy = ?", o:["mv²","mgh","½mv²","mg"], a:1},
+
+/* ELECTRICITY */
+{q:"Unit of current?", o:["Volt","Ampere","Ohm","Watt"], a:1},
+{q:"Ohm’s law: V = ?", o:["IR","I/R","R/I","IV"], a:0},
+{q:"Resistance unit?", o:["Ohm","Volt","Amp","Joule"], a:0},
+{q:"Series circuit current is?", o:["different","same","zero","infinite"], a:1},
+{q:"Parallel circuit voltage is?", o:["same","different","zero","none"], a:0},
+
+/* MAGNETISM */
+{q:"Like poles?", o:["attract","repel","stick","vibrate"], a:1},
+{q:"Magnetic field lines?", o:["cross","never cross","break","stop"], a:1},
+{q:"Unit of magnetic field?", o:["Tesla","Newton","Joule","Amp"], a:0},
+{q:"Earth behaves like?", o:["magnet","wire","battery","resistor"], a:0},
+{q:"Compass shows?", o:["speed","direction","force","heat"], a:1},
+
+/* MODERN PHYSICS */
+{q:"Half-life is time for?", o:["decay half","full decay","no decay","double decay"], a:0},
+{q:"Radioactivity involves?", o:["atoms","nucleus","electrons","protons"], a:1},
+{q:"Energy quantization means?", o:["continuous","discrete","random","constant"], a:1},
+{q:"Photoelectric effect involves?", o:["protons","electrons","neutrons","ions"], a:1},
+{q:"Nuclear energy comes from?", o:["atoms","nucleus","electrons","molecules"], a:1}
+
+],
+
+Chemistry: [
+
+/* MATTER & ATOMIC STRUCTURE */
+{q:"Matter is anything that has?", o:["energy","mass and occupies space","force","volume only"], a:1},
+{q:"Smallest particle of an element?", o:["molecule","atom","compound","ion"], a:1},
+{q:"Proton has charge?", o:["negative","neutral","positive","zero"], a:2},
+{q:"Electron is found in?", o:["nucleus","orbit","proton","neutron"], a:1},
+{q:"Mass number = ?", o:["p + e","p + n","n + e","p only"], a:1},
+
+/* STATES & CHANGES */
+{q:"Gas has?", o:["fixed shape","fixed volume","no fixed shape","no particles"], a:2},
+{q:"Change from solid to liquid?", o:["condensation","melting","freezing","evaporation"], a:1},
+{q:"Boiling occurs at?", o:["any temp","fixed temp","low temp","high pressure"], a:1},
+{q:"Evaporation occurs at?", o:["boiling point","any temperature","freezing point","melting point"], a:1},
+{q:"Sublimation is?", o:["solid to gas","liquid to gas","gas to solid","liquid to solid"], a:0},
+
+/* GAS LAWS */
+{q:"Boyle’s law: P ∝ ?", o:["V","1/V","T","n"], a:1},
+{q:"Charles law: V ∝ ?", o:["P","T","n","1/T"], a:1},
+{q:"Avogadro law: V ∝ ?", o:["moles","pressure","temp","density"], a:0},
+{q:"Ideal gas equation?", o:["PV=nRT","P+V=nRT","PV=T","PVT=n"], a:0},
+{q:"Unit of pressure?", o:["Pa","J","N","kg"], a:0},
+
+/* CHEMICAL REACTIONS */
+{q:"Combination reaction forms?", o:["one product","two products","gas","liquid"], a:0},
+{q:"Decomposition reaction produces?", o:["one substance","multiple substances","gas only","solid"], a:1},
+{q:"Oxidation is?", o:["gain of electrons","loss of electrons","gain of protons","loss of neutrons"], a:1},
+{q:"Reduction is?", o:["loss of electrons","gain of electrons","gain of atoms","loss of atoms"], a:1},
+{q:"Catalyst does?", o:["slows reaction","speeds reaction","stops reaction","changes product"], a:1},
+
+/* STOICHIOMETRY */
+{q:"Mole is?", o:["mass","amount","volume","density"], a:1},
+{q:"Avogadro number?", o:["6.02×10²³","6.02×10²²","6.02×10²¹","6.02×10²⁰"], a:0},
+{q:"Molar mass of H₂O?", o:["16","18","20","22"], a:1},
+{q:"Number of moles = ?", o:["mass/molar mass","mass × molar mass","mass + molar mass","mass²"], a:0},
+{q:"1 mole of gas occupies?", o:["22.4dm³","24dm³","10dm³","1dm³"], a:0},
+
+/* ACIDS, BASES & SALTS */
+{q:"pH less than 7 is?", o:["neutral","acidic","basic","alkaline"], a:1},
+{q:"pH greater than 7 is?", o:["acidic","neutral","basic","salt"], a:2},
+{q:"Strong acid example?", o:["HCl","NaOH","NH₃","KOH"], a:0},
+{q:"Base produces?", o:["H+","OH-","Na+","Cl-"], a:1},
+{q:"Neutralization forms?", o:["acid","base","salt and water","gas"], a:2},
+
+/* ELECTROLYSIS */
+{q:"Electrolysis uses?", o:["heat","electricity","light","pressure"], a:1},
+{q:"Anode is?", o:["positive","negative","neutral","none"], a:0},
+{q:"Cathode is?", o:["positive","negative","neutral","none"], a:1},
+{q:"Reduction occurs at?", o:["anode","cathode","both","none"], a:1},
+{q:"Oxidation occurs at?", o:["anode","cathode","both","none"], a:0},
+
+/* ORGANIC CHEMISTRY */
+{q:"Hydrocarbons contain?", o:["C and H","H and O","C and O","N and H"], a:0},
+{q:"Alkane general formula?", o:["CnH2n","CnH2n+2","CnHn","CnH2n-2"], a:1},
+{q:"Alkene contains?", o:["single bond","double bond","triple bond","ionic bond"], a:1},
+{q:"Functional group in alcohol?", o:["-COOH","-OH","-NH2","-CHO"], a:1},
+{q:"Methane formula?", o:["CH₄","C₂H₆","C₃H₈","C₄H₁₀"], a:0}
+
+],
+
+Biology: [
+
+/* CELL & CELL FUNCTION */
+{q:"The basic unit of life is?", o:["Tissue","Organ","Cell","Atom"], a:2},
+{q:"Cell membrane controls?", o:["movement in/out","photosynthesis","respiration","digestion"], a:0},
+{q:"Mitochondria is responsible for?", o:["digestion","respiration","excretion","movement"], a:1},
+{q:"Ribosomes are for?", o:["energy","protein synthesis","transport","storage"], a:1},
+{q:"Nucleus contains?", o:["DNA","water","enzymes","glucose"], a:0},
+
+/* TRANSPORT SYSTEM */
+{q:"Blood transports?", o:["oxygen","nutrients","waste","all"], a:3},
+{q:"Red blood cells contain?", o:["chlorophyll","hemoglobin","enzymes","plasma"], a:1},
+{q:"Xylem transports?", o:["food","water","minerals","oxygen"], a:1},
+{q:"Phloem transports?", o:["water","minerals","food","oxygen"], a:2},
+{q:"Heart pumps?", o:["air","blood","water","enzymes"], a:1},
+
+/* NUTRITION */
+{q:"Photosynthesis occurs in?", o:["root","stem","leaf","flower"], a:2},
+{q:"Chlorophyll absorbs?", o:["light","heat","water","oxygen"], a:0},
+{q:"End product of photosynthesis?", o:["oxygen","glucose","carbon dioxide","water"], a:1},
+{q:"Animals are?", o:["producers","consumers","decomposers","plants"], a:1},
+{q:"Digestion breaks food into?", o:["large particles","small molecules","water","gas"], a:1},
+
+/* RESPIRATION */
+{q:"Respiration releases?", o:["energy","water","food","light"], a:0},
+{q:"Aerobic respiration requires?", o:["oxygen","nitrogen","carbon","heat"], a:0},
+{q:"Anaerobic respiration produces?", o:["oxygen","lactic acid","glucose","protein"], a:1},
+{q:"Breathing involves?", o:["lungs","heart","kidney","liver"], a:0},
+{q:"Gas exchange occurs in?", o:["alveoli","artery","vein","cell wall"], a:0},
+
+/* REPRODUCTION */
+{q:"Reproduction ensures?", o:["death","continuity","growth","movement"], a:1},
+{q:"Male gamete is?", o:["ovum","sperm","zygote","embryo"], a:1},
+{q:"Female gamete is?", o:["sperm","ovum","zygote","cell"], a:1},
+{q:"Fertilization forms?", o:["embryo","zygote","tissue","organ"], a:1},
+{q:"Pollination occurs in?", o:["animals","plants","cells","organs"], a:1},
+
+/* GENETICS */
+{q:"Gene is unit of?", o:["life","inheritance","cell","organ"], a:1},
+{q:"DNA carries?", o:["energy","information","oxygen","protein"], a:1},
+{q:"Genotype refers to?", o:["appearance","genes","height","weight"], a:1},
+{q:"Phenotype refers to?", o:["genes","appearance","DNA","cell"], a:1},
+{q:"Dominant gene is?", o:["hidden","expressed","weak","lost"], a:1},
+
+/* ECOLOGY */
+{q:"Ecology studies?", o:["cells","organisms & environment","atoms","organs"], a:1},
+{q:"Producer is?", o:["animal","plant","fungi","bacteria"], a:1},
+{q:"Consumer is?", o:["plant","animal","sun","water"], a:1},
+{q:"Food chain shows?", o:["energy flow","water flow","air flow","mass"], a:0},
+{q:"Habitat is?", o:["food","home","water","air"], a:1},
+
+/* ADAPTATION & EVOLUTION */
+{q:"Adaptation helps organism to?", o:["die","survive","sleep","move"], a:1},
+{q:"Evolution is change over?", o:["time","space","mass","energy"], a:0},
+{q:"Natural selection favors?", o:["weak","strong","fit","slow"], a:2},
+{q:"Camouflage helps in?", o:["movement","hiding","feeding","growth"], a:1},
+{q:"Variation leads to?", o:["extinction","evolution","death","growth"], a:1}
+
+]
+};;
+
+let i=0,answers={},exam=[],timer,tl;
+
+/* START EXAM */
+function startExam(){
+  let sub = document.getElementById('subject').value;
+
+  // GET QUESTIONS FOR SELECTED SUBJECT
+  exam = QUESTIONS[sub];
+
+  i = 0;
+  answers = {};
+  tl = 1800;
+
+  buildGrid();
+  render();
+  startTimer();
+
+  showScreen('exam');
+}
+/* RENDER QUESTION */
+function render(){
+  let q=exam[i];
+
+  document.getElementById('qtext').textContent=q.q;
+
+  let odiv=document.getElementById('opts');
+  odiv.innerHTML='';
+
+  q.o.forEach((opt,idx)=>{
+    let d=document.createElement('div');
+    d.className='option'+(answers[i]===idx?' selected':'');
+    d.textContent=opt;
+
+    d.onclick=()=>{
+      answers[i]=idx;
+      render();
+      updateGrid();
+    };
+
+    odiv.appendChild(d);
+  });
+
+  updateGrid();
+}
+
+/* NAV */
+function next(){ if(i<exam.length-1){i++;render();}}
+function prev(){ if(i>0){i--;render();}}
+
+/* GRID */
+function buildGrid(){
+  let g=document.getElementById('grid');
+  g.innerHTML='';
+
+  exam.forEach((_,idx)=>{
+    let d=document.createElement('div');
+    d.className='q-dot';
+    d.textContent=idx+1;
+
+    d.onclick=()=>{
+      i=idx;
+      render();
+    };
+
+    d.id='q'+idx;
+    g.appendChild(d);
+  });
+}
+
+function updateGrid(){
+  exam.forEach((_,idx)=>{
+    let d=document.getElementById('q'+idx);
+    d.className='q-dot';
+
+    if(answers[idx]!=null){
+      d.classList.add('answered');
+    }
+  });
+}
+
+/* TIMER */
+function startTimer(){
+  clearInterval(timer);
+
+  timer=setInterval(()=>{
+    tl--;
+
+    let m=Math.floor(tl/60);
+    let s=tl%60;
+
+    document.getElementById('timer').textContent=
+      m+":"+s.toString().padStart(2,'0');
+
+    if(tl<=0){
+      clearInterval(timer);
+      submit();
+    }
+
+  },1000);
+}
+
+/* SUBMIT */
+function submit(){
+  clearInterval(timer);
+
+  if (!exam || exam.length === 0) {
+    alert("No questions loaded!");
+    return;
+  }
+
+  let correct = 0;
+
+  exam.forEach((q, idx) => {
+    if (answers[idx] === q.a) correct++;
+  });
+
+  let pct = Math.round((correct / exam.length) * 100);
+
+  document.getElementById('score').textContent = "Score: " + pct + "%";
+
+  let review = document.getElementById('review');
+  review.innerHTML = "";
+
+  exam.forEach((q, idx) => {
+    let userAns = answers[idx] != null ? q.o[answers[idx]] : "Not Answered";
+    let correctAns = q.o[q.a];
+
+    let div = document.createElement("div");
+    div.style.marginBottom = "10px";
+
+    div.innerHTML = `
+      <b>Q${idx+1}:</b> ${q.q}<br>
+      Your: ${userAns}<br>
+      Correct: ${correctAns}
+    `;
+
+    review.appendChild(div);
+  });
+
+  showScreen('result');
+}
+function submit(){
+  clearInterval(timer);
+
+  let correct=0;
+
+  exam.forEach((q,idx)=>{
+    if(answers[idx]===q.a) correct++;
+  });
+
+  let pct=Math.round(correct/exam.length*100);
+
+  document.getElementById('score').textContent=
+    "Score: "+pct+"%";
+
+  showScreen('result');
+}
+</script>
+
+</body>
+</html>
